@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="splash_background">#FFFFFFFF</color>
+    <color name="brand_primary">#0F2942</color>
+    <color name="brand_accent">#0D9488</color>
+    <color name="splash_title_color">#0F172A</color>
+    <color name="splash_tagline_color">#64748B</color>
+    <color name="input_error_color">#D32F2F</color>
+</resources>

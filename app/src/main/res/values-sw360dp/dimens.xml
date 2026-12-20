@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="auth_horizontal_padding">26dp</dimen>
+    <dimen name="auth_vertical_padding">28dp</dimen>
+    <dimen name="auth_logo_size">76dp</dimen>
+    <dimen name="auth_heading_top_margin">32dp</dimen>
+    <dimen name="auth_first_input_top_margin">26dp</dimen>
+    <dimen name="auth_input_spacing">14dp</dimen>
+    <dimen name="auth_button_top_margin">22dp</dimen>
+</resources>

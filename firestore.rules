@@ -1,0 +1,714 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Project: NagarSetu (nagar-setu-abeae), Cloud Firestore (Standard)
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required on create, optional on legacy update, immutable, == userId, 1..128 chars)
+    //   - email: string (required on create, optional on legacy update, immutable for non-admin, valid email, <= 254 chars)
+    //   - username: string (optional, immutable for non-admin, ^[a-z0-9_]{3,20}$)
+    //   - fullName: string (optional, 1..100 chars)
+    //   - name: string (optional, legacy display name fallback, 1..100 chars)
+    //   - mobile: string (optional, "" or 10 digits ^[0-9]{10}$)
+    //   - photoBase64: string (optional, base64 JPEG <= 250000 chars)
+    //   - role: string (optional, immutable for non-admin, 'citizen' | 'department_officer' | 'super_admin')
+    //   - department: string (optional, immutable for non-admin, 0..100 chars)
+    //   - departmentId: string (optional, immutable for non-admin, 0..100 chars)
+    //   - createdAt: timestamp (optional, immutable, <= request.time)
+    //   - updatedAt: timestamp (optional, <= request.time)
+    //
+    // Collection: usernames
+    // Document ID: {username} (^[a-z0-9_]{3,20}$)
+    // Fields:
+    //   - uid: string (required, == request.auth.uid, 1..128 chars)
+    //   - createdAt: timestamp (required, recent server timestamp)
+    //
+    // Collection: issues
+    // Document ID: {issueId} (auto-generated Firestore ID)
+    // Fields:
+    //   - complaintId: string (required, immutable, 1..32 chars)
+    //   - userId: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+    //   - userEmail: string (optional, immutable, "" or valid email <= 254 chars;
+    //       note: omit or mask on new writes if citizen emails should stay private in Explore)
+    //   - userName: string (optional, immutable, <= 100 chars)
+    //   - reporterName: string (optional, immutable, <= 100 chars)
+    //   - category: string (required, immutable, 1..64 chars)
+    //   - description: string (required, immutable, 1..2000 chars)
+    //   - mediaUrl: string (required, immutable, "" or http(s) URL <= 2048 chars)
+    //   - mediaBase64: string (required, immutable, <= 750000 chars)
+    //   - mediaType: string (required, immutable, 'image' | 'video')
+    //   - mediaUrls: list<string> (optional, immutable, <= 3 items, each http(s) URL <= 2048 chars)
+    //   - mediaBase64List: list<string> (optional, immutable, <= 3 items, each string <= 250000 chars)
+    //   - latitude: number (required, immutable, -90..90)
+    //   - longitude: number (required, immutable, -180..180)
+    //   - address: string (required, immutable, <= 500 chars)
+    //   - status: string (required, 'Pending' on create; 'Pending' | 'In Progress' | 'Resolved' | 'Rejected' on update)
+    //   - createdAt: timestamp (required, immutable, recent on create)
+    //   - aiAnalysis: map (optional, immutable, AI metadata with bounded keys/sizes)
+    //   - reporterLabel: string (optional, authority/system display label, <= 100 chars)
+    //   - updatedAt: timestamp (optional, authority update timestamp <= request.time)
+    //   - updatedBy: string (optional, authority UID/identifier, 1..128 chars)
+    //   - department: string (optional, <= 100 chars)
+    //   - departmentId: string (optional, <= 100 chars)
+    //   - departmentName: string (optional, <= 100 chars)
+    //   - assignedDepartment: string (optional, <= 100 chars)
+    //   - assignedOfficerId: string (optional, <= 128 chars)
+    //   - trackingNote: string (optional, <= 1000 chars)
+    //   - remarks: string (optional, <= 1000 chars)
+    //   - adminRemarks: string (optional, <= 1000 chars)
+    //   - officerRemarks: string (optional, <= 1000 chars)
+    //   - statusNote: string (optional, <= 1000 chars)
+    //   - notes: string (optional, <= 1000 chars)
+    //   - resolutionNote: string (optional, <= 1000 chars)
+    //   - deadline: string | timestamp (optional, string <= 64 chars or timestamp)
+    //   - repairDeadline: string | timestamp (optional, string <= 64 chars or timestamp)
+    //
+    // Collection: complaints (legacy collection)
+    // Document ID: {complaintId}
+    // Fields:
+    //   - complaintId: string (optional, immutable, 1..64 chars)
+    //   - userId: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+    //   - userEmail: string (optional, immutable, "" or valid email <= 254 chars)
+    //   - userName: string (optional, immutable, <= 100 chars)
+    //   - reporterName: string (optional, immutable, <= 100 chars)
+    //   - category: string (required, immutable, 1..64 chars)
+    //   - description: string (required, immutable, 1..2000 chars)
+    //   - department: string (optional, immutable for non-admin officers, 0..100 chars)
+    //   - departmentId: string (optional, immutable for non-admin officers, 0..100 chars)
+    //   - departmentName: string (optional, <= 100 chars)
+    //   - mediaUrl: string (optional, immutable, "" or http(s) URL <= 2048 chars)
+    //   - mediaBase64: string (optional, immutable, <= 750000 chars)
+    //   - mediaType: string (optional, immutable, 'image' | 'video' | '')
+    //   - latitude: number (optional, immutable, -90..90)
+    //   - longitude: number (optional, immutable, -180..180)
+    //   - address: string (optional, immutable, <= 500 chars)
+    //   - status: string (required, 'Pending' on create; 'Pending' | 'In Progress' | 'Resolved' | 'Rejected' on update)
+    //   - createdAt: timestamp (required, immutable, recent on create)
+    //   - updatedAt: timestamp (optional, <= request.time)
+    //   - updatedBy: string (optional, 1..128 chars)
+    //   - trackingNote: string (optional, <= 1000 chars)
+    //   - remarks: string (optional, <= 1000 chars)
+    //   - adminRemarks: string (optional, <= 1000 chars)
+    //   - officerRemarks: string (optional, <= 1000 chars)
+    //   - statusNote: string (optional, <= 1000 chars)
+    //   - notes: string (optional, <= 1000 chars)
+    //   - resolutionNote: string (optional, <= 1000 chars)
+    //   - deadline: string | timestamp (optional, string <= 64 chars or timestamp)
+    //   - repairDeadline: string | timestamp (optional, string <= 64 chars or timestamp)
+    //
+    // Collection: officers (legacy collection)
+    // Document ID: {officerId}
+    // Fields:
+    //   - uid: string (optional, 1..128 chars)
+    //   - name: string (required, 1..100 chars)
+    //   - email: string (required, valid email <= 254 chars)
+    //   - department: string (optional if departmentId present, 1..100 chars)
+    //   - departmentId: string (optional if department present, 1..100 chars)
+    //   - role: string (optional, 'department_officer' | 'super_admin')
+    //   - mobile: string (optional, "" or 10 digits ^[0-9]{10}$)
+    //   - active: bool (optional)
+    //   - createdAt: timestamp (optional, immutable, <= request.time)
+    //   - updatedAt: timestamp (optional, <= request.time)
+    //
+    // Collection: city_updates
+    // Document ID: {updateId} (auto-generated Firestore ID)
+    // Fields:
+    //   - title: string (required, 1..140 chars)
+    //   - message: string (required, 1..2000 chars)
+    //   - department: string (required, 1..100 chars)
+    //   - departmentId: string (optional, 0..64 chars)
+    //   - area: string (optional, 0..140 chars)
+    //   - priority: string (optional, 'Normal' | 'Important' | 'Urgent')
+    //   - createdAt: timestamp (required, immutable, recent on create)
+    //   - createdBy: string (optional, immutable, 0..128 chars)
+    //   - createdByName: string (optional, 0..100 chars)
+    //   - active: bool (optional)
+    //   - imageUrl: string (optional, "" or http(s) URL <= 2048 chars)
+    //   - photoUrl: string (optional, "" or http(s) URL <= 2048 chars)
+    //   - imageBase64: string (optional, <= 750000 chars)
+    //   - photoBase64: string (optional, <= 750000 chars)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request has an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the signed-in user owns the document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the signed-in user has a profile document in /users
+    function hasUserProfile() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // Read the signed-in user's profile document data
+    function getUserProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Check if the signed-in user is a super_admin via custom claims or profile role
+    function isSuperAdmin() {
+      return isAuthenticated() && (
+        ('role' in request.auth.token && request.auth.token.role == 'super_admin') ||
+        ('super_admin' in request.auth.token && request.auth.token.super_admin == true) ||
+        (hasUserProfile() &&
+          'role' in getUserProfile() &&
+          getUserProfile().role == 'super_admin')
+      );
+    }
+
+    // Check if the signed-in user is a department_officer via custom claims or profile role
+    function isDepartmentOfficer() {
+      return isAuthenticated() && (
+        ('role' in request.auth.token && request.auth.token.role == 'department_officer') ||
+        (hasUserProfile() &&
+          'role' in getUserProfile() &&
+          getUserProfile().role == 'department_officer')
+      );
+    }
+
+    // Check if the signed-in user is either a super_admin or a department_officer
+    function isAuthorityOrAdmin() {
+      return isSuperAdmin() || isDepartmentOfficer();
+    }
+
+    // Resolve the signed-in officer's departmentId/department from custom claims or user profile
+    function getOfficerDepartment() {
+      return ('departmentId' in request.auth.token &&
+          request.auth.token.departmentId is string &&
+          request.auth.token.departmentId.size() > 0)
+        ? request.auth.token.departmentId
+        : (('department' in request.auth.token &&
+            request.auth.token.department is string &&
+            request.auth.token.department.size() > 0)
+          ? request.auth.token.department
+          : ((hasUserProfile() &&
+              'departmentId' in getUserProfile() &&
+              getUserProfile().departmentId is string &&
+              getUserProfile().departmentId.size() > 0)
+            ? getUserProfile().departmentId
+            : ((hasUserProfile() &&
+                'department' in getUserProfile() &&
+                getUserProfile().department is string)
+              ? getUserProfile().department
+              : '')));
+    }
+
+    // Check if the signed-in user is a department_officer assigned to targetDepartment
+    function isMatchingDepartmentOfficer(targetDepartment) {
+      return isDepartmentOfficer() &&
+        targetDepartment is string &&
+        targetDepartment.size() > 0 &&
+        getOfficerDepartment() == targetDepartment;
+    }
+
+    // Check if a complaint document matches the officer's departmentId or department
+    function isMatchingComplaintOfficer(docData) {
+      return ('departmentId' in docData && isMatchingDepartmentOfficer(docData.departmentId)) ||
+        ('department' in docData && isMatchingDepartmentOfficer(docData.department));
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate immutable fields did not change (added, modified, or removed)
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate required string length bounds
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string field (if present, must be string within bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+          data[field].size() >= minLen &&
+          data[field].size() <= maxLen);
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate optional HTTP(S) URL field (if present, must be "" or http(s) URL <= 2048 chars)
+    function isValidOptionalHttpUrl(data, field) {
+      return !(field in data) ||
+        (data[field] is string &&
+          (data[field] == "" || isValidUrl(data[field])));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate that a timestamp is recent (within the last 5 minutes up to request.time)
+    function isRecent(time) {
+      return time is timestamp &&
+        time > request.time - duration.value(5, 'm') &&
+        time <= request.time;
+    }
+
+    // Validate optional timestamp is not in the future
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) ||
+        (data[field] is timestamp && data[field] <= request.time);
+    }
+
+    // Validate optional deadline field (string <= 64 chars or timestamp)
+    function isValidOptionalDeadline(data, field) {
+      return !(field in data) ||
+        (data[field] is timestamp) ||
+        (data[field] is string && data[field].size() <= 64);
+    }
+
+    // Validate latitude and longitude numeric bounds
+    function isValidCoordinates(lat, lng) {
+      return lat is number && lat >= -90 && lat <= 90 &&
+        lng is number && lng >= -180 && lng <= 180;
+    }
+
+    // Validate optional mediaUrls list (max 3 items)
+    function isValidMediaUrls(listData) {
+      return listData is list && listData.size() <= 3;
+    }
+
+    // Validate optional mediaBase64List (max 3 items)
+    function isValidMediaBase64List(listData) {
+      return listData is list && listData.size() <= 3;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserBase(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid', 'username', 'fullName', 'name', 'mobile', 'email',
+          'photoBase64', 'role', 'department', 'departmentId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        (!('uid' in data) ||
+          (data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128)) &&
+        (!('email' in data) ||
+          (data.email is string && (data.email == "" || isValidEmail(data.email)))) &&
+        (!('username' in data) ||
+          (data.username is string && data.username.matches("^[a-z0-9_]{3,20}$"))) &&
+        isValidOptionalString(data, 'fullName', 1, 100) &&
+        isValidOptionalString(data, 'name', 1, 100) &&
+        (!('mobile' in data) ||
+          (data.mobile is string &&
+            (data.mobile == "" || data.mobile.matches("^[0-9]{10}$")))) &&
+        isValidOptionalString(data, 'photoBase64', 0, 250000) &&
+        (!('role' in data) ||
+          (data.role is string &&
+            data.role in ['citizen', 'department_officer', 'super_admin'])) &&
+        isValidOptionalString(data, 'department', 0, 100) &&
+        isValidOptionalString(data, 'departmentId', 0, 100) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidUserCreate(data, userId) {
+      return isValidUserBase(data, userId) &&
+        hasRequiredFields(['uid', 'email']) &&
+        isValidEmail(data.email);
+    }
+
+    function isValidUserUpdate(data, userId) {
+      return isValidUserBase(data, userId);
+    }
+
+    function isValidUsernameReservation(data) {
+      return hasOnlyAllowedFields(['uid', 'createdAt']) &&
+        hasRequiredFields(['uid', 'createdAt']) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        isRecent(data.createdAt);
+    }
+
+    function isValidAiAnalysis(aiData) {
+      return aiData is map &&
+        aiData.keys().hasOnly([
+          'issueDetected', 'issueType', 'suggestedCategory',
+          'recommendedDepartment', 'confidence', 'inferenceTimeMs', 'model'
+        ]) &&
+        (!('issueDetected' in aiData) || aiData.issueDetected is bool) &&
+        isValidOptionalString(aiData, 'issueType', 0, 100) &&
+        isValidOptionalString(aiData, 'suggestedCategory', 0, 64) &&
+        isValidOptionalString(aiData, 'recommendedDepartment', 0, 100) &&
+        (!('confidence' in aiData) ||
+          (aiData.confidence is number && aiData.confidence >= 0 && aiData.confidence <= 1)) &&
+        (!('inferenceTimeMs' in aiData) ||
+          (aiData.inferenceTimeMs is number && aiData.inferenceTimeMs >= 0 && aiData.inferenceTimeMs <= 600000)) &&
+        isValidOptionalString(aiData, 'model', 1, 100);
+    }
+
+    function isValidIssueStatusTransition(prevStatus, newStatus) {
+      return prevStatus == newStatus ||
+        (prevStatus == 'Pending' && newStatus in ['In Progress', 'Resolved', 'Rejected']) ||
+        (prevStatus == 'In Progress' && newStatus in ['Pending', 'Resolved', 'Rejected']) ||
+        (isSuperAdmin() && newStatus in ['Pending', 'In Progress', 'Resolved', 'Rejected']);
+    }
+
+    function isValidIssueBase(data) {
+      return hasOnlyAllowedFields([
+          'complaintId', 'userId', 'userEmail', 'userName', 'reporterName',
+          'category', 'description', 'mediaUrl', 'mediaBase64', 'mediaType',
+          'mediaUrls', 'mediaBase64List',
+          'latitude', 'longitude', 'address', 'status', 'createdAt', 'aiAnalysis',
+          'reporterLabel', 'updatedAt', 'updatedBy',
+          'department', 'departmentId', 'departmentName', 'assignedDepartment',
+          'assignedOfficerId', 'trackingNote', 'remarks', 'adminRemarks',
+          'officerRemarks', 'statusNote', 'notes', 'resolutionNote',
+          'deadline', 'repairDeadline'
+        ]) &&
+        hasRequiredFields([
+          'complaintId', 'userId', 'category', 'description',
+          'mediaUrl', 'mediaBase64', 'mediaType', 'latitude', 'longitude',
+          'address', 'status', 'createdAt'
+        ]) &&
+        validStringLength('complaintId', 1, 32) &&
+        validStringLength('userId', 1, 128) &&
+        (!('userEmail' in data) ||
+          (data.userEmail is string &&
+            (data.userEmail == "" || isValidEmail(data.userEmail)))) &&
+        isValidOptionalString(data, 'userName', 0, 100) &&
+        isValidOptionalString(data, 'reporterName', 0, 100) &&
+        validStringLength('category', 1, 64) &&
+        validStringLength('description', 1, 2000) &&
+        data.mediaUrl is string &&
+        (data.mediaUrl == "" || isValidUrl(data.mediaUrl)) &&
+        validStringLength('mediaBase64', 0, 750000) &&
+        data.mediaType is string && data.mediaType in ['image', 'video'] &&
+        (!('mediaUrls' in data) || isValidMediaUrls(data.mediaUrls)) &&
+        (!('mediaBase64List' in data) || isValidMediaBase64List(data.mediaBase64List)) &&
+        isValidCoordinates(data.latitude, data.longitude) &&
+        validStringLength('address', 0, 500) &&
+        data.status is string &&
+        data.status in ['Pending', 'In Progress', 'Resolved', 'Rejected'] &&
+        data.createdAt is timestamp &&
+        (!('aiAnalysis' in data) || isValidAiAnalysis(data.aiAnalysis)) &&
+        isValidOptionalString(data, 'reporterLabel', 0, 100) &&
+        isValidOptionalTimestamp(data, 'updatedAt') &&
+        isValidOptionalString(data, 'updatedBy', 1, 128) &&
+        isValidOptionalString(data, 'department', 0, 100) &&
+        isValidOptionalString(data, 'departmentId', 0, 100) &&
+        isValidOptionalString(data, 'departmentName', 0, 100) &&
+        isValidOptionalString(data, 'assignedDepartment', 0, 100) &&
+        isValidOptionalString(data, 'assignedOfficerId', 0, 128) &&
+        isValidOptionalString(data, 'trackingNote', 0, 1000) &&
+        isValidOptionalString(data, 'remarks', 0, 1000) &&
+        isValidOptionalString(data, 'adminRemarks', 0, 1000) &&
+        isValidOptionalString(data, 'officerRemarks', 0, 1000) &&
+        isValidOptionalString(data, 'statusNote', 0, 1000) &&
+        isValidOptionalString(data, 'notes', 0, 1000) &&
+        isValidOptionalString(data, 'resolutionNote', 0, 1000) &&
+        isValidOptionalDeadline(data, 'deadline') &&
+        isValidOptionalDeadline(data, 'repairDeadline');
+    }
+
+    function isValidIssueCreate(data) {
+      return isValidIssueBase(data) &&
+        data.userId == request.auth.uid &&
+        data.status == 'Pending' &&
+        isRecent(data.createdAt) &&
+        !('updatedAt' in data) &&
+        !('updatedBy' in data) &&
+        !('department' in data) &&
+        !('departmentId' in data) &&
+        !('departmentName' in data) &&
+        !('assignedDepartment' in data) &&
+        !('assignedOfficerId' in data) &&
+        !('trackingNote' in data) &&
+        !('remarks' in data) &&
+        !('adminRemarks' in data) &&
+        !('officerRemarks' in data) &&
+        !('statusNote' in data) &&
+        !('notes' in data) &&
+        !('resolutionNote' in data) &&
+        !('deadline' in data) &&
+        !('repairDeadline' in data);
+    }
+
+    function isValidIssueUpdate(newData, oldData) {
+      return isValidIssueBase(newData) &&
+        areImmutableFieldsUnchanged([
+          'complaintId', 'userId', 'userEmail', 'userName', 'reporterName',
+          'category', 'description', 'mediaUrl', 'mediaBase64', 'mediaType',
+          'mediaUrls', 'mediaBase64List',
+          'latitude', 'longitude', 'address', 'createdAt', 'aiAnalysis'
+        ]) &&
+        isValidIssueStatusTransition(oldData.status, newData.status);
+    }
+
+    function isValidComplaintBase(data) {
+      return hasOnlyAllowedFields([
+          'complaintId', 'userId', 'userEmail', 'userName', 'reporterName',
+          'category', 'description', 'department', 'departmentId', 'departmentName',
+          'mediaUrl', 'mediaBase64', 'mediaType', 'latitude', 'longitude',
+          'address', 'status', 'createdAt', 'updatedAt', 'updatedBy',
+          'trackingNote', 'remarks', 'adminRemarks', 'officerRemarks',
+          'statusNote', 'notes', 'resolutionNote', 'deadline', 'repairDeadline'
+        ]) &&
+        hasRequiredFields(['userId', 'category', 'description', 'status', 'createdAt']) &&
+        isValidOptionalString(data, 'complaintId', 1, 64) &&
+        validStringLength('userId', 1, 128) &&
+        (!('userEmail' in data) ||
+          (data.userEmail is string &&
+            (data.userEmail == "" || isValidEmail(data.userEmail)))) &&
+        isValidOptionalString(data, 'userName', 0, 100) &&
+        isValidOptionalString(data, 'reporterName', 0, 100) &&
+        validStringLength('category', 1, 64) &&
+        validStringLength('description', 1, 2000) &&
+        isValidOptionalString(data, 'department', 0, 100) &&
+        isValidOptionalString(data, 'departmentId', 0, 100) &&
+        isValidOptionalString(data, 'departmentName', 0, 100) &&
+        (!('mediaUrl' in data) ||
+          (data.mediaUrl is string &&
+            (data.mediaUrl == "" || isValidUrl(data.mediaUrl)))) &&
+        isValidOptionalString(data, 'mediaBase64', 0, 750000) &&
+        (!('mediaType' in data) ||
+          (data.mediaType is string && data.mediaType in ['image', 'video', ''])) &&
+        ((!('latitude' in data) && !('longitude' in data)) ||
+          ('latitude' in data && 'longitude' in data &&
+            isValidCoordinates(data.latitude, data.longitude))) &&
+        isValidOptionalString(data, 'address', 0, 500) &&
+        data.status is string &&
+        data.status in ['Pending', 'In Progress', 'Resolved', 'Rejected'] &&
+        data.createdAt is timestamp &&
+        isValidOptionalTimestamp(data, 'updatedAt') &&
+        isValidOptionalString(data, 'updatedBy', 1, 128) &&
+        isValidOptionalString(data, 'trackingNote', 0, 1000) &&
+        isValidOptionalString(data, 'remarks', 0, 1000) &&
+        isValidOptionalString(data, 'adminRemarks', 0, 1000) &&
+        isValidOptionalString(data, 'officerRemarks', 0, 1000) &&
+        isValidOptionalString(data, 'statusNote', 0, 1000) &&
+        isValidOptionalString(data, 'notes', 0, 1000) &&
+        isValidOptionalString(data, 'resolutionNote', 0, 1000) &&
+        isValidOptionalDeadline(data, 'deadline') &&
+        isValidOptionalDeadline(data, 'repairDeadline');
+    }
+
+    function isValidComplaintCreate(data) {
+      return isValidComplaintBase(data) &&
+        data.userId == request.auth.uid &&
+        data.status == 'Pending' &&
+        isRecent(data.createdAt) &&
+        !('updatedAt' in data) &&
+        !('updatedBy' in data) &&
+        !('trackingNote' in data) &&
+        !('remarks' in data) &&
+        !('adminRemarks' in data) &&
+        !('officerRemarks' in data) &&
+        !('statusNote' in data) &&
+        !('notes' in data) &&
+        !('resolutionNote' in data) &&
+        !('deadline' in data) &&
+        !('repairDeadline' in data);
+    }
+
+    function isValidComplaintUpdate(newData, oldData) {
+      return isValidComplaintBase(newData) &&
+        areImmutableFieldsUnchanged([
+          'complaintId', 'userId', 'userEmail', 'userName', 'reporterName',
+          'category', 'description', 'mediaUrl', 'mediaBase64', 'mediaType',
+          'latitude', 'longitude', 'address', 'createdAt'
+        ]) &&
+        (isSuperAdmin() || areImmutableFieldsUnchanged(['department', 'departmentId'])) &&
+        isValidIssueStatusTransition(oldData.status, newData.status);
+    }
+
+    function isValidOfficer(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'name', 'email', 'department', 'departmentId',
+          'role', 'mobile', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['name', 'email']) &&
+        ('department' in data || 'departmentId' in data) &&
+        isValidOptionalString(data, 'uid', 1, 128) &&
+        validStringLength('name', 1, 100) &&
+        isValidEmail(data.email) &&
+        isValidOptionalString(data, 'department', 1, 100) &&
+        isValidOptionalString(data, 'departmentId', 1, 100) &&
+        (!('role' in data) ||
+          (data.role is string && data.role in ['department_officer', 'super_admin'])) &&
+        (!('mobile' in data) ||
+          (data.mobile is string &&
+            (data.mobile == "" || data.mobile.matches("^[0-9]{10}$")))) &&
+        (!('active' in data) || data.active is bool) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidCityUpdateBase(data) {
+      return hasOnlyAllowedFields([
+          'title', 'message', 'department', 'departmentId', 'area',
+          'priority', 'createdAt', 'createdBy', 'createdByName', 'active',
+          'imageUrl', 'photoUrl', 'imageBase64', 'photoBase64'
+        ]) &&
+        hasRequiredFields(['title', 'message', 'department', 'createdAt']) &&
+        validStringLength('title', 1, 140) &&
+        validStringLength('message', 1, 2000) &&
+        validStringLength('department', 1, 100) &&
+        isValidOptionalString(data, 'departmentId', 0, 64) &&
+        isValidOptionalString(data, 'area', 0, 140) &&
+        (!('priority' in data) ||
+          (data.priority is string &&
+            data.priority in ['Normal', 'Important', 'Urgent'])) &&
+        data.createdAt is timestamp &&
+        isValidOptionalString(data, 'createdBy', 0, 128) &&
+        isValidOptionalString(data, 'createdByName', 0, 100) &&
+        (!('active' in data) || data.active is bool) &&
+        isValidOptionalHttpUrl(data, 'imageUrl') &&
+        isValidOptionalHttpUrl(data, 'photoUrl') &&
+        isValidOptionalString(data, 'imageBase64', 0, 750000) &&
+        isValidOptionalString(data, 'photoBase64', 0, 750000);
+    }
+
+    function isValidCityUpdateCreate(data) {
+      return isValidCityUpdateBase(data) &&
+        isRecent(data.createdAt) &&
+        (!('createdBy' in data) || data.createdBy == "" || data.createdBy == request.auth.uid);
+    }
+
+    function isValidCityUpdateUpdate(newData, oldData) {
+      return isValidCityUpdateBase(newData) &&
+        newData.createdAt == oldData.createdAt &&
+        areImmutableFieldsUnchanged(['createdAt', 'createdBy']);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Citizen & officer profiles (contains PII: email, mobile, fullName)
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isSuperAdmin();
+
+      allow create: if isAuthenticated() &&
+        isValidUserCreate(request.resource.data, userId) && (
+          (isOwner(userId) &&
+            (!('role' in request.resource.data) || request.resource.data.role == 'citizen') &&
+            !('department' in request.resource.data) &&
+            !('departmentId' in request.resource.data)) ||
+          isSuperAdmin()
+        );
+
+      allow update: if isAuthenticated() &&
+        isValidUserUpdate(request.resource.data, userId) && (
+          (isOwner(userId) &&
+            areImmutableFieldsUnchanged([
+              'uid', 'username', 'email', 'role', 'department', 'departmentId', 'createdAt'
+            ])) ||
+          (isSuperAdmin() &&
+            areImmutableFieldsUnchanged(['uid', 'createdAt']))
+        );
+
+      allow delete: if isOwner(userId) || isSuperAdmin();
+    }
+
+    // Unique username reservation lookup
+    match /usernames/{username} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        username.matches("^[a-z0-9_]{3,20}$") &&
+        !exists(/databases/$(database)/documents/usernames/$(username)) &&
+        isValidUsernameReservation(request.resource.data);
+
+      allow update: if false;
+      allow delete: if isSuperAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
+    }
+
+    // Active civic issues collection (ReportIssueFragment, MyIssuesFragment, ExploreFragment)
+    match /issues/{issueId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        isValidIssueCreate(request.resource.data);
+
+      allow update: if isAuthorityOrAdmin() &&
+        isValidIssueUpdate(request.resource.data, resource.data);
+
+      allow delete: if isSuperAdmin() ||
+        (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+
+    // Legacy complaints collection
+    match /complaints/{complaintId} {
+      allow read: if isSuperAdmin() ||
+        (isAuthenticated() && resource.data.userId == request.auth.uid) ||
+        isMatchingComplaintOfficer(resource.data);
+
+      allow create: if isAuthenticated() &&
+        isValidComplaintCreate(request.resource.data);
+
+      allow update: if (isSuperAdmin() ||
+          isMatchingComplaintOfficer(resource.data)) &&
+        isValidComplaintUpdate(request.resource.data, resource.data);
+
+      allow delete: if isSuperAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+
+    // Legacy officers directory (super_admin only)
+    match /officers/{officerId} {
+      allow read: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidOfficer(request.resource.data);
+      allow update: if isSuperAdmin() &&
+        isValidOfficer(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isSuperAdmin();
+    }
+
+    // Municipal department announcements shown on Citizen Home and CityUpdatesActivity
+    match /city_updates/{updateId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthorityOrAdmin() &&
+        isValidCityUpdateCreate(request.resource.data);
+      allow update: if isAuthorityOrAdmin() &&
+        isValidCityUpdateUpdate(request.resource.data, resource.data);
+      allow delete: if isAuthorityOrAdmin();
+    }
+
+    // Default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
