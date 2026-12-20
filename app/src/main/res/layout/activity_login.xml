@@ -205,6 +205,27 @@
             app:rippleColor="#44FFFFFF"
             app:strokeWidth="0dp" />
 
+        <!-- One-tap Demo Login button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDemoLogin"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="50dp"
+            android:text="Demo Login"
+            android:textAllCaps="false"
+            android:textColor="#6335E8"
+            android:textSize="15.5sp"
+            android:textStyle="bold"
+            app:backgroundTint="#F6F3FF"
+            app:cornerRadius="25dp"
+            app:rippleColor="#226335E8"
+            app:strokeColor="#D5C8FA"
+            app:strokeWidth="1.2dp" />
+
         <!-- Register prompt -->
         <LinearLayout
             android:layout_width="wrap_content"

@@ -43,6 +43,9 @@ import com.google.firebase.auth.FirebaseUser;
  */
 public class LoginActivity extends AppCompatActivity {
 
+    private static final String DEMO_EMAIL = "abc@gmail.com";
+    private static final String DEMO_PASSWORD = "1233456";
+
     private ScrollView loginRoot;
 
     private View loginContent;
@@ -52,6 +55,8 @@ public class LoginActivity extends AppCompatActivity {
     private TextInputEditText etEmail, etPassword;
 
     private MaterialButton btnLogin;
+
+    private MaterialButton btnDemoLogin;
 
     private View tvForgotPassword, tvRegister;
 
@@ -93,6 +98,9 @@ public class LoginActivity extends AppCompatActivity {
 
         if (firebaseAuth.getCurrentUser() != null) {
             btnLogin.setEnabled(false);
+            if (btnDemoLogin != null) {
+                btnDemoLogin.setEnabled(false);
+            }
             btnLogin.setText("Checking session...");
             AuthSessionGuard.verifyActiveSession(this, true, new AuthSessionGuard.SessionCallback() {
                 @Override
@@ -131,6 +139,7 @@ public class LoginActivity extends AppCompatActivity {
         etPassword = findViewById(R.id.etPassword);
 
         btnLogin = findViewById(R.id.btnLogin);
+        btnDemoLogin = findViewById(R.id.btnDemoLogin);
 
         tvForgotPassword = findViewById(R.id.tvForgotPassword);
         tvRegister = findViewById(R.id.tvRegister);
@@ -139,6 +148,9 @@ public class LoginActivity extends AppCompatActivity {
     private void setupClickListeners() {
         // Login button
         btnLogin.setOnClickListener(v -> validateAndSignIn());
+
+        // Demo Login button
+        btnDemoLogin.setOnClickListener(v -> performDemoLogin());
 
         // Forgot password
         tvForgotPassword.setOnClickListener(v -> handleForgotPassword());
@@ -178,7 +190,20 @@ public class LoginActivity extends AppCompatActivity {
 
         hideKeyboard();
         setLoginLoading(true);
+        signInWithCredentials(email, password);
+    }
 
+    private void performDemoLogin() {
+        tilEmail.setError(null);
+        tilPassword.setError(null);
+        etEmail.setText(DEMO_EMAIL);
+        etPassword.setText(DEMO_PASSWORD);
+        hideKeyboard();
+        setDemoLoginLoading(true);
+        signInWithCredentials(DEMO_EMAIL, DEMO_PASSWORD);
+    }
+
+    private void signInWithCredentials(@NonNull String email, @NonNull String password) {
         firebaseAuth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful()) {
@@ -316,6 +341,20 @@ public class LoginActivity extends AppCompatActivity {
     private void setLoginLoading(boolean isLoading) {
         btnLogin.setEnabled(!isLoading);
         btnLogin.setText(isLoading ? "Logging in..." : "Login    →");
+        if (btnDemoLogin != null) {
+            btnDemoLogin.setEnabled(!isLoading);
+            if (!isLoading) {
+                btnDemoLogin.setText("Demo Login");
+            }
+        }
+    }
+
+    private void setDemoLoginLoading(boolean isLoading) {
+        btnLogin.setEnabled(!isLoading);
+        if (btnDemoLogin != null) {
+            btnDemoLogin.setEnabled(!isLoading);
+            btnDemoLogin.setText(isLoading ? "Signing in as Demo User..." : "Demo Login");
+        }
     }
 
     private void navigateToDashboard() {
