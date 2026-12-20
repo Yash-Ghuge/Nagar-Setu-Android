@@ -30,14 +30,3 @@ A native Android (Java) citizen civic-reporting application connected to Firebas
 
 ---
 
-## Local Setup
-
-1. Clone the repository and open `NagarSetu` in Android Studio.
-2. Add your local `local.properties` (`sdk.dir=...`).
-3. Ensure `app/google-services.json` matches your Firebase project (`nagar-setu-abeae` by default).
-4. For release builds, configure a local `keystore.properties` (excluded from Git via `.gitignore`).
-5. Build debug or release APKs:
-   ```powershell
-   .\gradlew.bat assembleDebug
-   .\gradlew.bat assembleRelease
-   ```
