@@ -5,7 +5,9 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.util.Patterns;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -36,6 +38,12 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Handles citizen sign-in via Firebase Email/Password authentication
@@ -44,7 +52,7 @@ import com.google.firebase.auth.FirebaseUser;
 public class LoginActivity extends AppCompatActivity {
 
     private static final String DEMO_EMAIL = "abc@gmail.com";
-    private static final String DEMO_PASSWORD = "1233456";
+    private static final String DEMO_PASSWORD = "123456";
 
     private ScrollView loginRoot;
 
@@ -160,6 +168,36 @@ public class LoginActivity extends AppCompatActivity {
             Intent intent = new Intent(LoginActivity.this, RegisterActivity.class);
             startActivity(intent);
         });
+
+        etEmail.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                tilEmail.setError(null);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+
+        etPassword.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                tilPassword.setError(null);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
     }
 
     private void validateAndSignIn() {
@@ -190,7 +228,7 @@ public class LoginActivity extends AppCompatActivity {
 
         hideKeyboard();
         setLoginLoading(true);
-        signInWithCredentials(email, password);
+        signInWithCredentials(email, password, false);
     }
 
     private void performDemoLogin() {
@@ -200,17 +238,61 @@ public class LoginActivity extends AppCompatActivity {
         etPassword.setText(DEMO_PASSWORD);
         hideKeyboard();
         setDemoLoginLoading(true);
-        signInWithCredentials(DEMO_EMAIL, DEMO_PASSWORD);
+        signInWithCredentials(DEMO_EMAIL, DEMO_PASSWORD, true);
     }
 
-    private void signInWithCredentials(@NonNull String email, @NonNull String password) {
+    private void signInWithCredentials(@NonNull String email,
+                                       @NonNull String password,
+                                       boolean isDemoLogin) {
         firebaseAuth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful()) {
-                        navigateToDashboard();
+                        if (isDemoLogin && firebaseAuth.getCurrentUser() != null) {
+                            ensureDemoUserProfileAndNavigate(firebaseAuth.getCurrentUser());
+                        } else {
+                            navigateToDashboard();
+                        }
                     } else {
                         setLoginLoading(false);
                         handleLoginError(task.getException());
+                    }
+                });
+    }
+
+    private void ensureDemoUserProfileAndNavigate(@NonNull FirebaseUser user) {
+        DocumentReference userRef = FirebaseFirestore.getInstance()
+                .collection("users")
+                .document(user.getUid());
+        userRef.get()
+                .addOnSuccessListener(snapshot -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    if (snapshot != null && snapshot.exists()) {
+                        navigateToDashboard();
+                        return;
+                    }
+                    Map<String, Object> profile = new HashMap<>();
+                    profile.put("uid", user.getUid());
+                    profile.put("email", user.getEmail() != null ? user.getEmail() : DEMO_EMAIL);
+                    profile.put("fullName", "Demo Citizen");
+                    profile.put("role", "citizen");
+                    profile.put("createdAt", FieldValue.serverTimestamp());
+                    userRef.set(profile)
+                            .addOnSuccessListener(unused -> {
+                                if (!isFinishing() && !isDestroyed()) {
+                                    navigateToDashboard();
+                                }
+                            })
+                            .addOnFailureListener(e -> {
+                                if (!isFinishing() && !isDestroyed()) {
+                                    navigateToDashboard();
+                                }
+                            });
+                })
+                .addOnFailureListener(e -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        navigateToDashboard();
                     }
                 });
     }
@@ -227,11 +309,11 @@ public class LoginActivity extends AppCompatActivity {
         } else if (exception instanceof FirebaseAuthInvalidCredentialsException) {
             String errorCode = ((FirebaseAuthInvalidCredentialsException) exception).getErrorCode();
             if ("ERROR_WRONG_PASSWORD".equals(errorCode)) {
-                tilPassword.setError("Wrong password");
+                tilPassword.setError("Wrong password (tap the eye icon to check)");
                 tilPassword.requestFocus();
                 Toast.makeText(
                         this,
-                        "Wrong password. Please try again.",
+                        "Wrong password. Tap the eye icon to view what you entered.",
                         Toast.LENGTH_LONG
                 ).show();
             } else if ("ERROR_INVALID_EMAIL".equals(errorCode)) {
@@ -239,10 +321,10 @@ public class LoginActivity extends AppCompatActivity {
                 tilEmail.requestFocus();
             } else {
                 // Returned as ERROR_INVALID_CREDENTIAL when Firebase Email Enumeration Protection is enabled
-                tilPassword.setError("Wrong password or account not registered");
+                tilPassword.setError("Wrong password or account not registered (tap the eye icon to check)");
                 Toast.makeText(
                         this,
-                        "Wrong password or email not found. Please register first if you don't have an account.",
+                        "Wrong password or email not found. Tap the eye icon to view your entered password.",
                         Toast.LENGTH_LONG
                 ).show();
             }

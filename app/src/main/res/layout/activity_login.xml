@@ -145,6 +145,7 @@
             app:boxStrokeWidthFocused="2dp"
             app:endIconMode="password_toggle"
             app:endIconTint="#77728E"
+            app:errorIconDrawable="@null"
             app:errorIconTint="@color/input_error_color"
             app:errorTextColor="@color/input_error_color"
             android:textColorHint="#77728E"
